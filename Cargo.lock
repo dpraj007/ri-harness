@@ -11,6 +11,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "ri_cli"
+version = "0.0.1"
+dependencies = [
+ "ri_json",
+ "ri_os",
+ "ri_wire",
+]
+
+[[package]]
 name = "ri_edit"
 version = "0.0.1"
 
@@ -27,16 +36,28 @@ name = "ri_selftest"
 version = "0.0.1"
 dependencies = [
  "ri_agent",
+ "ri_cli",
  "ri_edit",
  "ri_json",
  "ri_os",
  "ri_text",
+ "ri_tools",
  "ri_wire",
 ]
 
 [[package]]
 name = "ri_text"
 version = "0.0.1"
+
+[[package]]
+name = "ri_tools"
+version = "0.0.1"
+dependencies = [
+ "ri_edit",
+ "ri_json",
+ "ri_os",
+ "ri_text",
+]
 
 [[package]]
 name = "ri_wire"

@@ -7,7 +7,8 @@ The aim is a small, fast, single-binary harness that behaves like Pi where the m
 difference: the same four tools (`read`, `bash`, `edit`, `write`), the same schemas and result strings,
 the same agent loop.
 
-**Status: early.** Nothing runs yet. The current work is bootstrapping the Rattle compiler in CI.
+**Status: early.** There is no `ri` binary yet. The Rattle compiler is being bootstrapped in CI and the
+library crates are under construction.
 [PLAN.md](PLAN.md) lists every stage and the check each one has to pass.
 
 ## Why Rattle
@@ -32,6 +33,9 @@ the same agent loop.
 |---|---|
 | `PLAN.md` | Stages and their verification checks |
 | `docs/research/` | Notes on Pi's behaviour and on what Rattle can do |
+| `crates/` | Ri's source: `ri_json`, `ri_text`, `ri_edit`, `ri_wire`, `ri_os` and the `ri_selftest` runner |
+| `tests/faux/` | A scripted fake model server and recordings of what Pi sends to it |
+| `CONTRIBUTING.md` | The coding rules that keep the source acceptable to both compilers |
 | `ci/toolchain/` | Scripts that bootstrap the Rattle compiler in resumable segments |
 | `.github/workflows/` | CI |
 

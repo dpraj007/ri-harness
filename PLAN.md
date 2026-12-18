@@ -16,7 +16,7 @@ These come from reading both code bases. Details and citations are in `docs/rese
 | Rattle targets x86-64 Linux only. The development machine is Windows on ARM64. | Shipped binaries are built and benchmarked on x86-64 CI runners. Local work uses ordinary `cargo`. |
 | Rattle has a Rust dialect (`.rs` files) that needs no handwritten proofs. | Ri is written in the subset of Rust that both `rustc` and Rattle accept, so every change is tested with `cargo test` first. |
 | Rattle's standard library has files, stdio, args, env, time and TCP, but no process spawning, TLS, HTTP or JSON. | JSON, SSE and HTTP/1.1 are written from scratch. Child processes go through libc FFI. HTTPS goes through a `curl` child process. |
-| Code that calls C is outside what Rattle verifies. | The pure-logic crate is kept free of FFI so it can later be built with proofs on. |
+| Code that calls C is outside what Rattle verifies. | All foreign calls live in one crate (`ri_os`). The pure-logic crates stay free of them so they can later be built with proofs on. |
 | Pi's default tool set is `read`, `bash`, `edit`, `write`; it has no turn limit and no permission system. | The minimal Ri matches that exactly: same tool names, schemas, descriptions and result strings. |
 
 ## Milestone A: a minimal Ri that runs end to end
@@ -36,25 +36,31 @@ These come from reading both code bases. Details and citations are in `docs/rese
   2. A CI job that starts from the published bundle compiles `hello` and its output is exactly `hello`.
   3. The bundle's SHA-256 is recorded in the release notes.
 
-### Stage 2 — core library (`ri-core`) · `todo`
+### Stage 2 — pure-logic crates · `in progress`
 
-- **Build:** JSON value, parser and serialiser; UTF-8-safe head and tail truncation with Pi's limits
-  (2000 lines, 50 KB) and size formatting; SSE decoder; line utilities. No OS access.
+- **Build:** four crates with no OS access and no foreign code:
+  `ri_json` (value, strict parser, serialiser matching `JSON.stringify`),
+  `ri_text` (head and tail truncation with Pi's limits of 2000 lines and 50 KB, size formatting, the
+  text of the `read` and `bash` results),
+  `ri_edit` (the edit tool's matching and replacement algorithm),
+  `ri_wire` (SSE decoder, HTTP/1.1 response and chunked-body parsing, URLs).
 - **Check:**
-  1. `cargo test -p ri-core` passes.
+  1. `cargo test` passes for each crate.
   2. The JSONTestSuite accept and reject cases pass.
-  3. Truncation cases taken from Pi's tests produce the same output.
-  4. The same test binary, compiled by Rattle in CI, passes.
+  3. Truncation and edit cases taken from Pi's tests produce the same output.
+  4. The same checks, compiled by Rattle into `ri_selftest` in CI, pass one per process.
 
-### Stage 3 — tools · `todo`
+### Stage 3 — operating-system crate and tools · `in progress`
 
-- **Build:** `read`, `write`, `edit` and `bash`, with Pi's schemas, descriptions, notices and error strings.
-  `bash` runs `/bin/bash -c` in its own process group with merged output, optional timeout and tail
-  truncation.
+- **Build:** `ri_os`, the only crate with `unsafe` code: child processes through libc
+  (`posix_spawnp`, `poll`, `waitpid`), with merged output, timeouts and process-group kill. On top of
+  it, the four tools `read`, `write`, `edit` and `bash`, with Pi's schemas, descriptions, notices and
+  error strings.
 - **Check:**
-  1. Table tests ported from Pi's `tools.test.ts` pass under `cargo test` in a Linux container.
-  2. The same tests pass in the Rattle-built binary in CI.
-  3. `ri --tool <name> '<json>'` runs one tool without a model and prints its result.
+  1. `ri_os` checks pass on Linux for both aarch64 and x86-64.
+  2. Table tests ported from Pi's `tools.test.ts` pass under `cargo test` in a Linux container.
+  3. The same checks pass in the Rattle-built binary in CI.
+  4. `ri --tool <name> '<json>'` runs one tool without a model and prints its result.
 
 ### Stage 4 — provider, agent loop and print mode · `todo`
 
@@ -93,7 +99,7 @@ Milestone A is reached when stage 4's checks pass with the Rattle-built binary.
 | 7 | `--mode json` event stream | Event names and order match Pi's for the stage 4 scenarios |
 | 8 | OpenAI-compatible chat completions | Stage 4 scenarios pass against a fake chat-completions server |
 | 9 | Retry with backoff, compaction | Fake server returns 529 then succeeds; a long session compacts and continues |
-| 10 | `ri-core` built with proofs on | Rattle proves the crate memory-safe with no handwritten proofs |
+| 10 | The pure-logic crates built with proofs on | Rattle proves them memory-safe with no handwritten proofs |
 
 ## Working rules
 

@@ -1,0 +1,20 @@
+[package]
+name = "ri_cli"
+description = "Ri's command-line layer: argument parsing, context files, the HTTP transports and the print-mode run."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[features]
+# Set only when Rattle compiles the crate (--feature ri_cli/rattle). Never set it in Cargo.
+rattle = []
+
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(feature, values("rattle"))'] }
+
+[dependencies]
+ri_json = { path = "../ri_json" }
+ri_wire = { path = "../ri_wire" }
+ri_os = { path = "../ri_os" }

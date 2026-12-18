@@ -1,0 +1,120 @@
+name: rattle toolchain bundle
+
+# Takes a finished bootstrap (from the "rattle toolchain" workflow), builds the standard library's
+# compiled artifacts, packs the compiler and library into a bundle, proves the bundle with a
+# hello-world, and publishes it as a release so later jobs can download it.
+
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: Run of "rattle toolchain" whose finished build to bundle
+        required: true
+      publish:
+        description: Publish the bundle as a release
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  bundle:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 330
+    env:
+      RATTLE_SRC: ${{ github.workspace }}/rattle-src
+      RATTLE_DIR: ${{ github.workspace }}/rattle-src/rattle
+      CHECKPOINT_DIR: /mnt/ri-checkpoint
+      GH_TOKEN: ${{ github.token }}
+      RUN_ID: ${{ inputs.run_id }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Free disk space and add swap
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/share/boost \
+            /opt/hostedtoolcache/CodeQL /usr/share/swift /usr/local/.ghcup
+          sudo mkdir -p "$CHECKPOINT_DIR"
+          sudo chown "$USER" "$CHECKPOINT_DIR"
+          swap_root=/mnt
+          [ "$(df --output=avail -BG /mnt | tail -1 | tr -dc 0-9)" -ge 40 ] || swap_root=/
+          sudo fallocate -l 16G "$swap_root/ri-swap"
+          sudo chmod 600 "$swap_root/ri-swap"
+          sudo mkswap "$swap_root/ri-swap"
+          sudo swapon "$swap_root/ri-swap"
+          df -h / /mnt
+
+      - name: Download the finished build
+        run: |
+          mkdir -p "$CHECKPOINT_DIR/all"
+          gh run download "$RUN_ID" --repo "$GITHUB_REPOSITORY" --pattern 'checkpoint-seg*' --dir "$CHECKPOINT_DIR/all"
+          newest=$(ls -d "$CHECKPOINT_DIR"/all/checkpoint-seg* | sort -V | tail -1)
+          echo "Using $(basename "$newest")"
+          tar --use-compress-program=unzstd -xf "$newest"/*.tar.zst -C "$GITHUB_WORKSPACE"
+          rm -rf "$CHECKPOINT_DIR/all"
+          cat "$RATTLE_DIR/build/markers/timings.txt"
+          test -e "$RATTLE_DIR/build/markers/stage6.done"
+          sha256sum "$RATTLE_DIR/build/rattle"
+          cat "$RATTLE_SRC/RATTLE_COMMIT"
+
+      - name: Install Bazelisk as bazel
+        run: |
+          mkdir -p "$HOME/bin"
+          curl -fsSL -o "$HOME/bin/bazel" \
+            https://github.com/bazelbuild/bazelisk/releases/download/v1.25.0/bazelisk-linux-amd64
+          chmod +x "$HOME/bin/bazel"
+          echo "$HOME/bin" >> "$GITHUB_PATH"
+
+      - name: Build the standard library's compiled artifacts
+        working-directory: ${{ env.RATTLE_DIR }}
+        run: |
+          bazel version
+          bazel build --output_groups=code \
+            //library/core //library/os //library/access //library/heap //library/global //library/alloc //library/std
+
+      - name: Assemble the bundle
+        run: |
+          bash ci/toolchain/make-bundle.sh "$RUNNER_TEMP/rattle-toolchain"
+          short=$(cut -c1-12 "$RATTLE_SRC/RATTLE_COMMIT")
+          echo "SHORT=$short" >> "$GITHUB_ENV"
+          tar --use-compress-program='zstd -T0 -19' -cf "$RUNNER_TEMP/rattle-toolchain-x86_64-linux.tar.zst" \
+            -C "$RUNNER_TEMP" rattle-toolchain
+          (cd "$RUNNER_TEMP" && sha256sum rattle-toolchain-x86_64-linux.tar.zst | tee rattle-toolchain-x86_64-linux.tar.zst.sha256)
+          ls -lh "$RUNNER_TEMP"/rattle-toolchain-x86_64-linux.tar.zst
+
+      - name: Prove the bundle with a hello-world
+        run: |
+          rm -rf "$RUNNER_TEMP/unpacked" && mkdir -p "$RUNNER_TEMP/unpacked"
+          tar --use-compress-program=unzstd -xf "$RUNNER_TEMP/rattle-toolchain-x86_64-linux.tar.zst" -C "$RUNNER_TEMP/unpacked"
+          bash ci/toolchain/hello.sh "$RUNNER_TEMP/unpacked/rattle-toolchain"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rattle-toolchain-bundle
+          path: |
+            ${{ runner.temp }}/rattle-toolchain-x86_64-linux.tar.zst
+            ${{ runner.temp }}/rattle-toolchain-x86_64-linux.tar.zst.sha256
+          compression-level: 0
+          retention-days: 30
+
+      - name: Publish as a release
+        if: inputs.publish
+        run: |
+          tag="rattle-toolchain-$SHORT"
+          sum=$(cut -d' ' -f1 "$RUNNER_TEMP/rattle-toolchain-x86_64-linux.tar.zst.sha256")
+          {
+            echo "A build of the Rattle compiler and its standard library for x86-64 Linux, used to compile Ri."
+            echo
+            echo "- Source: https://github.com/anthropics/rattle at commit \`$(cat "$RATTLE_SRC/RATTLE_COMMIT")\`"
+            echo "- Bootstrapped from source by run $RUN_ID of this repository's \"rattle toolchain\" workflow; stages 4 and 5 were byte-identical."
+            echo "- SHA-256 of the bundle: \`$sum\`"
+            echo "- Checked by compiling and running a hello-world with the bundle alone."
+            echo
+            echo "Rattle is a research preview under the Apache License 2.0, copyright Anthropic PBC. Its licence and notice files are in the bundle under \`licenses/\`. This is an unofficial build."
+          } > "$RUNNER_TEMP/notes.md"
+          gh release create "$tag" --repo "$GITHUB_REPOSITORY" --title "Rattle toolchain ($SHORT)" \
+            --notes-file "$RUNNER_TEMP/notes.md" --prerelease \
+            "$RUNNER_TEMP/rattle-toolchain-x86_64-linux.tar.zst" \
+            "$RUNNER_TEMP/rattle-toolchain-x86_64-linux.tar.zst.sha256"

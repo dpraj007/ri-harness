@@ -3,10 +3,13 @@
 //! Written in the subset of Rust that both rustc and Rattle's Rust dialect accept.
 //! The rules are in docs/research/rattle-dialect-guide.md, section 7.
 
+pub mod app;
 pub mod args;
 pub mod checks;
+pub mod client;
 pub mod context_files;
 pub mod curl;
+pub mod process;
 pub mod tcp;
 pub mod transport;
 

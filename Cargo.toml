@@ -1,5 +1,5 @@
 [workspace]
-members = ["crates/ri_json", "crates/ri_text", "crates/ri_edit", "crates/ri_wire", "crates/ri_os", "crates/ri_agent", "crates/ri_tools", "crates/ri_cli", "crates/ri_selftest"]
+members = ["crates/ri_json", "crates/ri_text", "crates/ri_edit", "crates/ri_wire", "crates/ri_os", "crates/ri_agent", "crates/ri_tools", "crates/ri_cli", "crates/ri", "crates/ri_selftest"]
 resolver = "3"
 
 [workspace.package]

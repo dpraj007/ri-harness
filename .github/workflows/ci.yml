@@ -47,3 +47,8 @@ jobs:
         run: |
           cargo build --release -p ri_selftest
           bash ci/selftest-loop.sh target/release/ri_selftest
+
+      - name: End to end against the fake model server, compared with the Pi recordings
+        run: |
+          cargo build --release -p ri
+          RI_BIN=target/release/ri bash tests/faux/run-ri-all.sh

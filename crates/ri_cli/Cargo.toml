@@ -18,3 +18,5 @@ unexpected_cfgs = { level = "warn", check-cfg = ['cfg(feature, values("rattle"))
 ri_json = { path = "../ri_json" }
 ri_wire = { path = "../ri_wire" }
 ri_os = { path = "../ri_os" }
+ri_agent = { path = "../ri_agent" }
+ri_tools = { path = "../ri_tools" }

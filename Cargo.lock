@@ -3,6 +3,13 @@
 version = 4
 
 [[package]]
+name = "ri"
+version = "0.0.1"
+dependencies = [
+ "ri_cli",
+]
+
+[[package]]
 name = "ri_agent"
 version = "0.0.1"
 dependencies = [
@@ -14,8 +21,10 @@ dependencies = [
 name = "ri_cli"
 version = "0.0.1"
 dependencies = [
+ "ri_agent",
  "ri_json",
  "ri_os",
+ "ri_tools",
  "ri_wire",
 ]
 

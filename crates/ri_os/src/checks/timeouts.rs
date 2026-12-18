@@ -77,3 +77,41 @@ pub(crate) fn background_waited_for_without_timeout() -> Result<(), String> {
     }
     Ok(())
 }
+
+/// A child's exit must be noticed promptly once its output is closed. The output pipe usually
+/// reports end-of-file a moment before the child can be reaped, and from then on there is nothing
+/// to poll; a fixed 50 ms tick used to be slept through blindly, turning a 20 ms command into a
+/// 70 ms one. Measured against an empty command, so that the cost of starting a shell (large under
+/// emulation) cancels out.
+pub(crate) fn exit_is_noticed_promptly() -> Result<(), String> {
+    let mut empty: Vec<u64> = Vec::new();
+    let mut sleeping: Vec<u64> = Vec::new();
+    let mut closing_early: Vec<u64> = Vec::new();
+    for _ in 0..9 {
+        let (exit, _) = capture(&shell("true", None))?;
+        expect_code(&exit, Some(0), None)?;
+        empty.push(elapsed_ms(&exit));
+        let (exit, _) = capture(&shell("sleep 0.02", None))?;
+        expect_code(&exit, Some(0), None)?;
+        sleeping.push(elapsed_ms(&exit));
+        // Closes its output at once and exits 20 ms later.
+        let (exit, _) = capture(&shell("exec 1>&- 2>&-; sleep 0.02", None))?;
+        expect_code(&exit, Some(0), None)?;
+        closing_early.push(elapsed_ms(&exit));
+    }
+    empty.sort();
+    sleeping.sort();
+    closing_early.sort();
+    let base: u64 = empty[empty.len() / 2];
+    // 20 ms of sleep plus a margin that a blind 50 ms tick cannot fit in.
+    let limit: u64 = base + 20 + 25;
+    for (label, samples) in [("sleep 0.02", &sleeping), ("a command that closes its output early", &closing_early)] {
+        let median: u64 = samples[samples.len() / 2];
+        if median > limit {
+            return Err(format!(
+                "{label} took {median} ms (median) where an empty command takes {base} ms; expected at most {limit} ms"
+            ));
+        }
+    }
+    Ok(())
+}

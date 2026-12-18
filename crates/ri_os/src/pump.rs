@@ -99,6 +99,7 @@ fn run_loop(state: &mut State, pipes: &mut Pipes, sink: &mut dyn OutputSink) -> 
     if pipes.input.is_empty() {
         pipes.stdin = None;
     }
+    let mut idle_rounds: u32 = 0;
     loop {
         if state.waited.is_none() {
             reap(state, false)?;
@@ -118,11 +119,39 @@ fn run_loop(state: &mut State, pipes: &mut Pipes, sink: &mut dyn OutputSink) -> 
             state.aborted = true;
             return stop(state, pipes, sink, &mut buffer, false);
         }
-        if !step(pipes, sink, &mut buffer, wait_ms(state))? {
+        // With every pipe closed there is nothing for poll to wake on, so a full tick would be a
+        // blind sleep. A child that has closed its output is almost always about to exit: look
+        // again after a short, growing wait instead.
+        let nothing_open: bool = pipes.stdout.is_none() && pipes.stderr.is_none() && pipes.stdin.is_none();
+        let wait: c_int = if nothing_open {
+            idle_rounds = idle_rounds.saturating_add(1);
+            idle_wait_ms(state, idle_rounds)
+        } else {
+            idle_rounds = 0;
+            wait_ms(state)
+        };
+        if !step(pipes, sink, &mut buffer, wait)? {
             state.aborted = true;
             return stop(state, pipes, sink, &mut buffer, false);
         }
     }
+}
+
+/// How long to wait when no pipe is open and the child has not exited yet: 1, 1, 1, 2, 2, 4, 4, 8, 8,
+/// 16, 16, 32, 32 ms, then a full tick, and never past the timeout. Each step is at most about half
+/// the time already waited, so the exit is noticed without many wake-ups.
+fn idle_wait_ms(state: &State, round: u32) -> c_int {
+    let backoff: c_int = match round {
+        0..=3 => 1,
+        4 | 5 => 2,
+        6 | 7 => 4,
+        8 | 9 => 8,
+        10 | 11 => 16,
+        12 | 13 => 32,
+        _ => TICK_MS as c_int,
+    };
+    let limit: c_int = wait_ms(state);
+    if backoff < limit { backoff } else { limit }
 }
 
 /// Kills the child (group), reaps it, and reads what is already in the pipes. The output goes to

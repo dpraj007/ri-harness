@@ -1,0 +1,18 @@
+Ri
+Copyright (c) 2026 dpraj007
+
+Ri is an independent reimplementation of the Pi coding-agent harness. It contains no Pi source code.
+The tool names, tool descriptions, parameter schemas, result strings and system prompt text are taken
+from Pi so that models see the same interface.
+
+  Pi — https://github.com/earendil-works/pi
+  MIT License, Copyright (c) 2026 Earendil Inc.
+
+Ri is compiled with Rattle, and its released binaries include Rattle's compiled standard library.
+
+  Rattle — https://github.com/anthropics/rattle
+  Apache License 2.0, Copyright 2026 Anthropic PBC
+  Third-party notices for Rattle are listed in that repository's NOTICE files.
+
+Toolchain bundles published as releases of this repository are builds of Rattle at the commit named in
+the release notes and carry Rattle's LICENSE and NOTICE files.

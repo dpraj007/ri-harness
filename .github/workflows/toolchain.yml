@@ -1,0 +1,82 @@
+name: rattle toolchain
+
+# Bootstraps the Rattle compiler from source at a pinned commit.
+#
+# The bootstrap takes four to six hours on 12 cores, and a hosted runner has 4 cores and a six-hour
+# limit per job. So it runs as a chain of segments, each of which picks up the previous one's
+# checkpoint. A segment only runs if the one before it ended with work still to do.
+#
+# To continue a run that was cut short or failed after a fix, dispatch again with its run id.
+
+on:
+  workflow_dispatch:
+    inputs:
+      resume_run_id:
+        description: Run id to resume from (its newest checkpoint is used). Leave empty to start fresh.
+        required: false
+        default: ""
+      rattle_ref:
+        description: Commit of anthropics/rattle to build
+        required: false
+        default: 3237c1496bb7566637d2bacf51c67d8c984d4e56
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: rattle-toolchain
+  cancel-in-progress: false
+
+jobs:
+  seg1:
+    uses: ./.github/workflows/toolchain-segment.yml
+    with:
+      rattle_ref: ${{ inputs.rattle_ref }}
+      resume_run_id: ${{ inputs.resume_run_id }}
+      save_artifact: checkpoint-seg1
+
+  seg2:
+    needs: seg1
+    if: needs.seg1.outputs.status == 'partial'
+    uses: ./.github/workflows/toolchain-segment.yml
+    with:
+      rattle_ref: ${{ inputs.rattle_ref }}
+      restore_artifact: checkpoint-seg1
+      save_artifact: checkpoint-seg2
+
+  seg3:
+    needs: seg2
+    if: needs.seg2.outputs.status == 'partial'
+    uses: ./.github/workflows/toolchain-segment.yml
+    with:
+      rattle_ref: ${{ inputs.rattle_ref }}
+      restore_artifact: checkpoint-seg2
+      save_artifact: checkpoint-seg3
+
+  seg4:
+    needs: seg3
+    if: needs.seg3.outputs.status == 'partial'
+    uses: ./.github/workflows/toolchain-segment.yml
+    with:
+      rattle_ref: ${{ inputs.rattle_ref }}
+      restore_artifact: checkpoint-seg3
+      save_artifact: checkpoint-seg4
+
+  seg5:
+    needs: seg4
+    if: needs.seg4.outputs.status == 'partial'
+    uses: ./.github/workflows/toolchain-segment.yml
+    with:
+      rattle_ref: ${{ inputs.rattle_ref }}
+      restore_artifact: checkpoint-seg4
+      save_artifact: checkpoint-seg5
+
+  seg6:
+    needs: seg5
+    if: needs.seg5.outputs.status == 'partial'
+    uses: ./.github/workflows/toolchain-segment.yml
+    with:
+      rattle_ref: ${{ inputs.rattle_ref }}
+      restore_artifact: checkpoint-seg5
+      save_artifact: checkpoint-seg6

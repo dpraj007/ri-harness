@@ -1,0 +1,7 @@
+target/
+build/
+bazel-*
+*.tar.zst
+.env
+.env.*
+*.log

@@ -1,0 +1,155 @@
+name: toolchain segment
+
+# One job's worth of the Rattle bootstrap. It restores a checkpoint (or starts from a fresh clone),
+# runs stages until the time budget is spent, and saves a checkpoint for the next segment.
+
+on:
+  workflow_call:
+    inputs:
+      rattle_ref:
+        description: Commit of anthropics/rattle to build
+        type: string
+        required: true
+      restore_artifact:
+        description: Checkpoint artifact of this run to start from, or empty
+        type: string
+        default: ""
+      resume_run_id:
+        description: Earlier run whose newest checkpoint to start from, or empty
+        type: string
+        default: ""
+      save_artifact:
+        description: Name for the checkpoint this segment saves
+        type: string
+        required: true
+      budget_minutes:
+        type: number
+        default: 285
+    outputs:
+      status:
+        description: done, partial or failed
+        value: ${{ jobs.build.outputs.status }}
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 355
+    outputs:
+      status: ${{ steps.bootstrap.outputs.status }}
+    env:
+      RATTLE_SRC: ${{ github.workspace }}/rattle-src
+      RATTLE_DIR: ${{ github.workspace }}/rattle-src/rattle
+      CHECKPOINT_DIR: /mnt/ri-checkpoint
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Free disk space and add swap
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/share/boost \
+            /opt/hostedtoolcache/CodeQL /usr/share/swift /usr/local/.ghcup
+          sudo mkdir -p "$CHECKPOINT_DIR"
+          sudo chown "$USER" "$CHECKPOINT_DIR"
+          # The later stages run one compiler process per crate at once, which can pass 16 GiB.
+          swap_root=/mnt
+          [ "$(df --output=avail -BG /mnt | tail -1 | tr -dc 0-9)" -ge 40 ] || swap_root=/
+          sudo fallocate -l 24G "$swap_root/ri-swap"
+          sudo chmod 600 "$swap_root/ri-swap"
+          sudo mkswap "$swap_root/ri-swap"
+          sudo swapon "$swap_root/ri-swap"
+          df -h / /mnt
+          free -g
+          nproc
+          grep -m1 'model name' /proc/cpuinfo
+          grep -q avx2 /proc/cpuinfo && echo "AVX2: yes"
+
+      - name: Download checkpoint from this run
+        if: inputs.restore_artifact != ''
+        uses: actions/download-artifact@v4
+        with:
+          name: ${{ inputs.restore_artifact }}
+          path: ${{ env.CHECKPOINT_DIR }}/in
+
+      - name: Download checkpoint from an earlier run
+        if: inputs.restore_artifact == '' && inputs.resume_run_id != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RESUME_RUN_ID: ${{ inputs.resume_run_id }}
+        run: |
+          mkdir -p "$CHECKPOINT_DIR/all" "$CHECKPOINT_DIR/in"
+          gh run download "$RESUME_RUN_ID" --repo "$GITHUB_REPOSITORY" \
+            --pattern 'checkpoint-seg*' --dir "$CHECKPOINT_DIR/all"
+          newest=$(ls -d "$CHECKPOINT_DIR"/all/checkpoint-seg* | sort -V | tail -1)
+          echo "Resuming from $(basename "$newest")"
+          mv "$newest"/*.tar.zst "$CHECKPOINT_DIR/in/"
+          rm -rf "$CHECKPOINT_DIR/all"
+
+      - name: Unpack checkpoint or clone Rattle
+        env:
+          RATTLE_REF: ${{ inputs.rattle_ref }}
+        run: |
+          if ls "$CHECKPOINT_DIR"/in/*.tar.zst > /dev/null 2>&1; then
+            tar --use-compress-program=unzstd -xf "$CHECKPOINT_DIR"/in/*.tar.zst -C "$GITHUB_WORKSPACE"
+            rm -rf "$CHECKPOINT_DIR/in"
+            cat "$RATTLE_DIR/build/markers/timings.txt" || true
+          else
+            git init --quiet "$RATTLE_SRC"
+            git -C "$RATTLE_SRC" remote add origin https://github.com/anthropics/rattle.git
+            git -C "$RATTLE_SRC" fetch --quiet --depth 1 origin "$RATTLE_REF"
+            git -C "$RATTLE_SRC" checkout --quiet FETCH_HEAD
+            git -C "$RATTLE_SRC" rev-parse HEAD | tee "$RATTLE_SRC/RATTLE_COMMIT"
+            rm -rf "$RATTLE_SRC/.git"
+          fi
+          test "$(cat "$RATTLE_SRC/RATTLE_COMMIT")" = "$RATTLE_REF"
+          df -h /
+
+      - name: Install the Rust toolchain that AnTT pins
+        run: |
+          channel=$(sed -n 's/^channel = "\(.*\)"/\1/p' "$RATTLE_SRC/antt/rust-toolchain.toml")
+          rustup toolchain install "$channel" --profile minimal \
+            --component clippy,rustfmt --target x86_64-unknown-linux-musl
+          cd "$RATTLE_SRC/antt"
+          rustc --version
+          cargo --version
+
+      - name: Bootstrap
+        id: bootstrap
+        env:
+          BUDGET_MINUTES: ${{ inputs.budget_minutes }}
+        run: |
+          # Cargo's registry has to survive between segments, because a later stage builds offline.
+          export CARGO_HOME="$RATTLE_DIR/build/cargo-home"
+          mkdir -p "$CARGO_HOME"
+          bash ci/toolchain/bootstrap-staged.sh
+
+      - name: Save checkpoint
+        if: ${{ !cancelled() }}
+        run: |
+          du -sh "$RATTLE_DIR/build" || true
+          tar --use-compress-program='zstd -T0 -3' -cf "$CHECKPOINT_DIR/checkpoint.tar.zst" \
+            -C "$GITHUB_WORKSPACE" rattle-src
+          ls -lh "$CHECKPOINT_DIR/checkpoint.tar.zst"
+
+      - name: Upload checkpoint
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ inputs.save_artifact }}
+          path: ${{ env.CHECKPOINT_DIR }}/checkpoint.tar.zst
+          compression-level: 0
+          retention-days: 7
+          if-no-files-found: error
+
+      - name: Upload the compiler
+        if: steps.bootstrap.outputs.status == 'done'
+        uses: actions/upload-artifact@v4
+        with:
+          name: rattle-compiler
+          path: |
+            ${{ env.RATTLE_DIR }}/build/rattle
+            ${{ env.RATTLE_DIR }}/build/markers/timings.txt
+          retention-days: 30
+          if-no-files-found: error

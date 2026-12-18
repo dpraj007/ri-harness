@@ -1,12 +1,22 @@
 Ri
 Copyright (c) 2026 dpraj007
 
-Ri is an independent reimplementation of the Pi coding-agent harness. It contains no Pi source code.
-The tool names, tool descriptions, parameter schemas, result strings and system prompt text are taken
-from Pi so that models see the same interface.
+Ri is an independent reimplementation of the Pi coding-agent harness in Rattle.
+
+Parts of Ri are ports of Pi's TypeScript to Rust: the output truncation, the read and bash result
+text, the edit algorithm, the server-sent-events decoder, the request building and the agent loop.
+The tool names, tool descriptions, parameter schemas, result strings and system prompt text are
+Pi's, so that models see the same interface. Some checks are ported from Pi's test suite, and
+tools/ri_text_tables/pi_ref.js copies Pi functions to generate expected values.
 
   Pi — https://github.com/earendil-works/pi
   MIT License, Copyright (c) 2026 Earendil Inc.
+  The licence text is in licenses/PI-LICENSE.txt.
+
+The JSON parsing checks include cases from JSONTestSuite.
+
+  JSONTestSuite — https://github.com/nst/JSONTestSuite
+  MIT License, Copyright (c) 2016 Nicolas Seriot
 
 Ri is compiled with Rattle, and its released binaries include Rattle's compiled standard library.
 

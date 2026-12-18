@@ -23,19 +23,18 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Rust toolchain
+      - name: Rust toolchain (the release pinned in rust-toolchain.toml)
         run: |
-          rustup update stable --no-self-update
-          rustup default stable
-          rustup component add clippy
+          rustup show active-toolchain || rustup toolchain install
           rustc --version
+          cargo clippy --version
 
       - uses: actions/cache@v4
         with:
           path: |
             ~/.cargo/registry
             target
-          key: cargo-${{ runner.os }}-${{ hashFiles('Cargo.lock', '**/Cargo.toml') }}
+          key: cargo-${{ runner.os }}-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock', '**/Cargo.toml') }}
 
       - name: Test
         run: cargo test --workspace

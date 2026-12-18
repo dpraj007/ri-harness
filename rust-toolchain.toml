@@ -1,0 +1,6 @@
+# The reference build uses one fixed Rust release everywhere (local machines, containers and CI), so
+# that a newer compiler or linter cannot change the result between them. Rattle builds do not use it.
+[toolchain]
+channel = "1.93.1"
+components = ["clippy", "rustfmt"]
+profile = "minimal"

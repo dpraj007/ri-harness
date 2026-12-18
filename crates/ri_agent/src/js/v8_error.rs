@@ -92,10 +92,7 @@ impl Scan<'_> {
         let mut stack: Vec<Frame> = Vec::new();
         self.skip_whitespace();
         self.value(&mut stack)?;
-        loop {
-            let Some(frame) = stack.last().copied() else {
-                break;
-            };
+        while let Some(frame) = stack.last().copied() {
             self.skip_whitespace();
             if self.peek() == Token::Comma {
                 self.pos += 1;

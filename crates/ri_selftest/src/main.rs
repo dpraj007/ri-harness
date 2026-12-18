@@ -16,6 +16,7 @@ fn crate_names(krate: &str) -> &'static [&'static str] {
         "ri_edit" => ri_edit::checks::NAMES,
         "ri_wire" => ri_wire::checks::NAMES,
         "ri_os" => ri_os::checks::NAMES,
+        "ri_agent" => ri_agent::checks::NAMES,
         _ => &[],
     }
 }
@@ -27,11 +28,12 @@ fn run_in_crate(krate: &str, name: &str) -> Option<Result<(), String>> {
         "ri_edit" => ri_edit::checks::run(name),
         "ri_wire" => ri_wire::checks::run(name),
         "ri_os" => ri_os::checks::run(name),
+        "ri_agent" => ri_agent::checks::run(name),
         _ => None,
     }
 }
 
-const CRATES: &[&str] = &["ri_json", "ri_text", "ri_edit", "ri_wire", "ri_os"];
+const CRATES: &[&str] = &["ri_json", "ri_text", "ri_edit", "ri_wire", "ri_os", "ri_agent"];
 
 fn all_names() -> Vec<String> {
     let mut names: Vec<String> = Vec::new();

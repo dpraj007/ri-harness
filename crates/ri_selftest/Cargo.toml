@@ -13,3 +13,4 @@ ri_text = { path = "../ri_text" }
 ri_edit = { path = "../ri_edit" }
 ri_wire = { path = "../ri_wire" }
 ri_os = { path = "../ri_os" }
+ri_agent = { path = "../ri_agent" }

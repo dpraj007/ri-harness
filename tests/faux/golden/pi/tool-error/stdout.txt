@@ -1,0 +1,1 @@
+All three steps failed: missing.txt does not exist, config.txt has no mode=slow, and the check exited with code 3.

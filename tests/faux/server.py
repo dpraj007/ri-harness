@@ -186,7 +186,9 @@ class FauxState:
 class Handler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
     server_version = "faux-anthropic/1"
-    sys_version = ""
+
+    def version_string(self):
+        return self.server_version
 
     @property
     def state(self):
@@ -248,7 +250,8 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("request-id", f"req_faux_{seq:04d}")
         self.end_headers()
         for name, payload in events:
-            frame = f"event: {name}\ndata: {json.dumps(payload, ensure_ascii=False)}\n\n".encode("utf-8")
+            data = json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
+            frame = f"event: {name}\ndata: {data}\n\n".encode("utf-8")
             self.wfile.write(f"{len(frame):x}\r\n".encode("ascii") + frame + b"\r\n")
             self.wfile.flush()
             if self.state.chunk_delay:

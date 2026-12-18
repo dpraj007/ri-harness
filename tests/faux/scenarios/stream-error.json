@@ -1,0 +1,20 @@
+{
+  "name": "stream-error",
+  "description": "The response starts streaming a text block, then an in-stream `event: error` with a non-retryable error type arrives. Captures how Pi reports a mid-stream failure (stderr, exit code, nothing on stdout).",
+  "prompt": "Say hello.",
+  "files": {},
+  "responses": [
+    {
+      "type": "stream_error",
+      "content": [{"type": "text", "text": "Hello fr"}],
+      "usage": {"input_tokens": 1200, "output_tokens": 3},
+      "error": {"type": "invalid_request_error", "message": "faux: scripted stream failure"}
+    }
+  ],
+  "expect": {
+    "requests": 1,
+    "exit_code": 1,
+    "stdout": "",
+    "stderr_contains": "faux: scripted stream failure"
+  }
+}

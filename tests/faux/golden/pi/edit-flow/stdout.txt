@@ -1,0 +1,4 @@
+notes.txt now reads:
+
+goodbye world
+last line

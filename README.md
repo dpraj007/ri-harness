@@ -7,8 +7,10 @@ The aim is a small, fast, single-binary harness that behaves like Pi where the m
 difference: the same four tools (`read`, `bash`, `edit`, `write`), the same schemas and result strings,
 the same agent loop.
 
-**Status: early.** There is no `ri` binary yet. The Rattle compiler is being bootstrapped in CI and the
-library crates are under construction.
+**Status: the reference build works; the Rattle build is pending.** Ri's source is compiled by two
+compilers. Built with `rustc`, `ri` already runs end to end and matches recordings of the real Pi on
+nine scenarios, request for request. The Rattle compiler is still being bootstrapped in CI, so there
+is no Rattle-built binary yet.
 [PLAN.md](PLAN.md) lists every stage and the check each one has to pass.
 
 ## Why Rattle
@@ -33,7 +35,7 @@ library crates are under construction.
 |---|---|
 | `PLAN.md` | Stages and their verification checks |
 | `docs/research/` | Notes on Pi's behaviour and on what Rattle can do |
-| `crates/` | Ri's source: `ri_json`, `ri_text`, `ri_edit`, `ri_wire`, `ri_os` and the `ri_selftest` runner |
+| `crates/` | Ri's source: `ri_json`, `ri_text`, `ri_edit`, `ri_wire`, `ri_os`, `ri_tools`, `ri_agent`, `ri_cli`, the `ri` binary and the `ri_selftest` runner |
 | `tests/faux/` | A scripted fake model server and recordings of what Pi sends to it |
 | `CONTRIBUTING.md` | The coding rules that keep the source acceptable to both compilers |
 | `ci/toolchain/` | Scripts that bootstrap the Rattle compiler in resumable segments |

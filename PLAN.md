@@ -36,7 +36,7 @@ These come from reading both code bases. Details and citations are in `docs/rese
   2. A CI job that starts from the published bundle compiles `hello` and its output is exactly `hello`.
   3. The bundle's SHA-256 is recorded in the release notes.
 
-### Stage 2 — pure-logic crates · `in progress`
+### Stage 2 — pure-logic crates · `in progress` (waiting on the Rattle toolchain)
 
 - **Build:** four crates with no OS access and no foreign code:
   `ri_json` (value, strict parser, serialiser matching `JSON.stringify`),
@@ -45,35 +45,39 @@ These come from reading both code bases. Details and citations are in `docs/rese
   `ri_edit` (the edit tool's matching and replacement algorithm),
   `ri_wire` (SSE decoder, HTTP/1.1 response and chunked-body parsing, URLs).
 - **Check:**
-  1. `cargo test` passes for each crate.
-  2. The JSONTestSuite accept and reject cases pass.
-  3. Truncation and edit cases taken from Pi's tests produce the same output.
-  4. The same checks, compiled by Rattle into `ri_selftest` in CI, pass one per process.
+  1. ✅ `cargo test` passes for each crate (228 checks across the four).
+  2. ✅ The JSONTestSuite accept and reject cases pass.
+  3. ✅ Truncation and edit cases taken from Pi's tests produce the same output.
+  4. ⏳ The same checks, compiled by Rattle into `ri_selftest` in CI, pass one per process.
 
-### Stage 3 — operating-system crate and tools · `in progress`
+### Stage 3 — operating-system crate and tools · `in progress` (waiting on the Rattle toolchain)
 
 - **Build:** `ri_os`, the only crate with `unsafe` code: child processes through libc
   (`posix_spawnp`, `poll`, `waitpid`), with merged output, timeouts and process-group kill. On top of
-  it, the four tools `read`, `write`, `edit` and `bash`, with Pi's schemas, descriptions, notices and
-  error strings.
+  it, `ri_tools`: the four tools `read`, `write`, `edit` and `bash`, with Pi's schemas, descriptions,
+  notices and error strings.
 - **Check:**
-  1. `ri_os` checks pass on Linux for both aarch64 and x86-64.
-  2. Table tests ported from Pi's `tools.test.ts` pass under `cargo test` in a Linux container.
-  3. The same checks pass in the Rattle-built binary in CI.
-  4. `ri --tool <name> '<json>'` runs one tool without a model and prints its result.
+  1. ✅ `ri_os` checks pass on Linux for both aarch64 and x86-64.
+  2. ✅ Tool checks ported from Pi's `tools.test.ts` pass under `cargo test` on Linux, and all 30 tool
+     calls in the Pi recordings replay with identical results.
+  3. ⏳ The same checks pass in the Rattle-built binary in CI.
+  4. ✅ `ri --tool <name> '<json>'` runs one tool without a model and prints its result.
 
-### Stage 4 — provider, agent loop and print mode · `todo`
+### Stage 4 — provider, agent loop and print mode · `in progress` (waiting on the Rattle toolchain)
 
-- **Build:** HTTP/1.1 client over TCP with streaming; `curl` child for HTTPS; Anthropic Messages request
-  builder and stream parser; the agent loop; Pi's system prompt; argument parsing; print-mode output and
-  exit codes.
+- **Build:** `ri_agent` (Anthropic Messages request builder and stream parser, tool-argument
+  validation, the agent loop with Pi's retry policy, Pi's system prompt, print-mode output and exit
+  codes), `ri_cli` (arguments, context files, an HTTP/1.1 client over TCP, a `curl` child for HTTPS)
+  and the `ri` binary.
 - **Check:**
-  1. Against a scripted fake model server, five scenarios pass: plain answer, one tool call, several
-     tool calls in one turn, output-limit stop, and provider error. For each, the requests Ri sends,
-     its stdout and its exit code match the recorded expectation.
-  2. Differential check: Pi runs the same scenarios against the same server, and the message and tool
-     content of the requests is equivalent.
-  3. If an API key is available, one live run edits a file in a scratch directory.
+  1. ✅ Against the scripted fake model server, nine scenarios pass: plain answer, one tool call,
+     several tool calls in one turn, an edit flow, tool errors, output-limit stop, provider error,
+     in-stream error and a 20-turn tool loop.
+  2. ✅ Differential check: for every scenario, the requests `ri` sends, its stdout, stderr, exit code
+     and the files it leaves are identical to the recording of the real Pi 1.10.0, apart from the
+     documented system-prompt differences. CI runs this on every push (`tests/faux/run-ri-all.sh`).
+  3. ⏳ The same comparison passes with the Rattle-built binary.
+  4. ⏳ If an API key is available, one live run edits a file in a scratch directory.
 
 Milestone A is reached when stage 4's checks pass with the Rattle-built binary.
 

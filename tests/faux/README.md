@@ -38,6 +38,7 @@ python3 tests/faux/server.py --scenario tests/faux/scenarios/one-tool.json \
 | `--host H` | Default `127.0.0.1`. |
 | `--chunk-delay-ms N` | Sleep between SSE events. The default is 0. |
 | `--verbose` | One stderr line per request. Off by default so benchmarks are not slowed down. |
+| `--repeat` | Serve the script again for every new conversation, for benchmarks. See below. |
 
 Routes:
 
@@ -48,6 +49,24 @@ Routes:
   requests and about 14 s before Pi exits 1 (checked with an empty script).
 - `GET /health`: returns 200 `{"status": "ok"}`.
 - Anything else: 404. It is still logged, so unexpected calls show up.
+
+With `--repeat`, one server process serves many consecutive runs of the same scenario (this is how
+`bench/run.sh` uses it):
+
+- A `POST /v1/messages` whose `messages` holds a single user message opens a new conversation, and the
+  script starts again from its first response. Within a conversation, responses are taken in order as
+  usual, so a run that sends too many requests still gets the HTTP 500 above.
+- Runs must not overlap: there is one script position, not one per client.
+- `GET /stats` returns counters since start-up: `requests`, `message_requests`, `conversations`,
+  `exhausted` (requests answered with the 500) and `script_length`. A benchmark compares them with
+  runs × expected requests afterwards.
+- Nothing is logged unless `--log` is also given, so the server does as little work per request as
+  possible.
+- Connections use `TCP_NODELAY`. The server writes each SSE event separately; with Nagle's algorithm
+  a client that keeps its connection alive (Pi does) waits for its own delayed ACK, about 40 ms, on
+  every response, while a client that opens a new connection per request mostly does not. That is
+  an artefact of the fake server, not harness work, so a benchmark must not include it.
+- Without `--repeat` the server behaves exactly as described here and `/stats` is a 404.
 
 How the server behaves:
 

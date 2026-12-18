@@ -1,0 +1,160 @@
+name: bench
+
+# Harness overhead, Pi versus Ri, on identical work against the scripted fake Anthropic server
+# (see bench/README.md). Manual only: a hosted runner is a shared machine, so every result names
+# the run it came from and is compared only with numbers from the same run.
+
+on:
+  workflow_dispatch:
+    inputs:
+      rattle_ri:
+        description: >-
+          Optional Rattle-built ri, as an https URL or as TAG/ASSET of a release of this repository
+          (a bare binary, .tar.gz or .tar.zst holding a file named ri). Empty: no ri-rattle column.
+        required: false
+        default: ""
+      rattle_ri_sha256:
+        description: Optional SHA-256 the downloaded Rattle ri (or its archive) must have
+        required: false
+        default: ""
+      runs:
+        description: Timed runs per harness and workload (hyperfine)
+        required: false
+        default: "30"
+      time_runs:
+        description: GNU time runs per harness and workload
+        required: false
+        default: "10"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: bench
+  cancel-in-progress: false
+
+env:
+  HYPERFINE_VERSION: 2.0.0
+  HYPERFINE_SHA256: 38e59087bd65520930a13cf513d8a493b7043741e8ad62349a8a9929eb61bc5c
+
+jobs:
+  bench:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check inputs
+        env:
+          RATTLE_RI: ${{ inputs.rattle_ri }}
+          RATTLE_RI_SHA256: ${{ inputs.rattle_ri_sha256 }}
+          RUNS: ${{ inputs.runs }}
+          TIME_RUNS: ${{ inputs.time_runs }}
+        run: |
+          [[ $RUNS =~ ^[1-9][0-9]{0,3}$ ]] || { echo "runs must be a positive integer"; exit 1; }
+          [[ $TIME_RUNS =~ ^[1-9][0-9]{0,3}$ ]] || { echo "time_runs must be a positive integer"; exit 1; }
+          [[ -z $RATTLE_RI_SHA256 || $RATTLE_RI_SHA256 =~ ^[0-9a-f]{64}$ ]] \
+            || { echo "rattle_ri_sha256 must be 64 lower-case hex digits"; exit 1; }
+          if [[ -n $RATTLE_RI ]]; then
+            [[ $RATTLE_RI =~ ^https://[^[:space:]]+$ || $RATTLE_RI =~ ^[A-Za-z0-9._-]+/[A-Za-z0-9._+-]+$ ]] \
+              || { echo "rattle_ri must be an https URL or TAG/ASSET"; exit 1; }
+          fi
+
+      - name: Tools (hyperfine, GNU time)
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq time
+          name="hyperfine-v${HYPERFINE_VERSION}-x86_64-unknown-linux-musl"
+          curl -fsSL -o "$RUNNER_TEMP/hf.tar.gz" \
+            "https://github.com/sharkdp/hyperfine/releases/download/v${HYPERFINE_VERSION}/${name}.tar.gz"
+          echo "$HYPERFINE_SHA256  $RUNNER_TEMP/hf.tar.gz" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/hf.tar.gz" -C "$RUNNER_TEMP"
+          sudo install -m 0755 "$RUNNER_TEMP/$name/hyperfine" /usr/local/bin/hyperfine
+          hyperfine --version
+          /usr/bin/time --version
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Pi (the version the recordings were made with)
+        run: |
+          # One source of truth for the version: the recording image.
+          pi_version=$(sed -n 's/^ARG PI_VERSION=//p' tests/faux/Dockerfile)
+          pi_package=$(sed -n 's/^ARG PI_PACKAGE=//p' tests/faux/Dockerfile)
+          npm install -g --ignore-scripts "${pi_package}@${pi_version}"
+          node --version
+          pi --version
+
+      - name: Rust toolchain (the release pinned in rust-toolchain.toml)
+        run: |
+          rustup show active-toolchain || rustup toolchain install
+          rustc --version
+
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            target
+          key: cargo-${{ runner.os }}-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock', '**/Cargo.toml') }}
+
+      - name: Build ri
+        run: cargo build --release -p ri
+
+      - name: Fetch the Rattle-built ri
+        if: inputs.rattle_ri != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RATTLE_RI: ${{ inputs.rattle_ri }}
+          RATTLE_RI_SHA256: ${{ inputs.rattle_ri_sha256 }}
+        run: |
+          dir="$RUNNER_TEMP/rattle-ri"
+          mkdir -p "$dir/download" "$dir/bin"
+          if [[ $RATTLE_RI == https://* ]]; then
+            file="$dir/download/$(basename "${RATTLE_RI%%\?*}")"
+            curl -fsSL -o "$file" "$RATTLE_RI"
+          else
+            tag=${RATTLE_RI%%/*}
+            asset=${RATTLE_RI#*/}
+            gh release download "$tag" --repo "$GITHUB_REPOSITORY" --pattern "$asset" --dir "$dir/download"
+            file="$dir/download/$asset"
+          fi
+          if [[ -n $RATTLE_RI_SHA256 ]]; then
+            echo "$RATTLE_RI_SHA256  $file" | sha256sum -c -
+          fi
+          case "$file" in
+            *.tar.gz|*.tgz) tar -xzf "$file" -C "$dir/download" ;;
+            *.tar.zst) tar --use-compress-program=unzstd -xf "$file" -C "$dir/download" ;;
+            *) cp "$file" "$dir/download/ri" ;;
+          esac
+          found=$(find "$dir/download" -type f -name ri | head -n 1)
+          [[ -n $found ]] || { echo "no file named ri in the download"; exit 1; }
+          install -m 0755 "$found" "$dir/bin/ri"
+          file "$dir/bin/ri"
+          sha256sum "$dir/bin/ri"
+          echo "RI_RATTLE_BIN=$dir/bin/ri" >> "$GITHUB_ENV"
+
+      - name: Benchmark
+        env:
+          BENCH_RUNS: ${{ inputs.runs }}
+          BENCH_TIME_RUNS: ${{ inputs.time_runs }}
+        run: |
+          nproc
+          RI_BIN=target/release/ri bash bench/run.sh
+
+      - name: Job summary
+        if: always()
+        run: |
+          if [[ -f bench/results/latest/results.md ]]; then
+            cat bench/results/latest/results.md >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "No results: the benchmark did not finish (see the Benchmark step)." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: bench-results-${{ github.run_id }}
+          path: bench/results/latest/
+          if-no-files-found: warn
+          retention-days: 90

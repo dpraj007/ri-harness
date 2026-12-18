@@ -151,14 +151,18 @@ def error_body(error_type, message, seq):
 class FauxState:
     """Scripted responses plus the request log, shared by all handler threads."""
 
-    def __init__(self, responses, log_path, chunk_delay_ms, verbose):
+    def __init__(self, responses, log_path, chunk_delay_ms, verbose, repeat=False):
         self.responses = responses
         self.log_path = log_path
         self.chunk_delay = chunk_delay_ms / 1000.0
         self.verbose = verbose
+        self.repeat = repeat
         self.lock = threading.Lock()
         self.seq = 0
         self.next_response = 0
+        # Repeat mode only: cheap counters, read through GET /stats, so a benchmark can check
+        # afterwards how much work was served without paying for a request log.
+        self.counts = {"requests": 0, "message_requests": 0, "conversations": 0, "exhausted": 0}
         # Truncate once at start so each server run produces a fresh log.
         if log_path:
             open(log_path, "w", encoding="utf-8").close()
@@ -182,6 +186,47 @@ class FauxState:
                     handle.write(json.dumps(entry, ensure_ascii=False) + "\n")
             return seq, response
 
+    def record_repeat(self, is_messages, new_conversation, entry_builder):
+        """Repeat mode: like record, but a request that opens a conversation restarts the script,
+        and the log entry is only built when --log was given."""
+        with self.lock:
+            self.seq += 1
+            seq = self.seq
+            self.counts["requests"] += 1
+            response = None
+            index = None
+            if is_messages:
+                self.counts["message_requests"] += 1
+                if new_conversation:
+                    self.next_response = 0
+                    self.counts["conversations"] += 1
+                if self.next_response < len(self.responses):
+                    index = self.next_response
+                    response = self.responses[index]
+                    self.next_response += 1
+                else:
+                    self.counts["exhausted"] += 1
+            if self.log_path:
+                entry = entry_builder(seq)
+                if is_messages:
+                    entry["response_index"] = index
+                with open(self.log_path, "a", encoding="utf-8", newline="\n") as handle:
+                    handle.write(json.dumps(entry, ensure_ascii=False) + "\n")
+            return seq, response
+
+    def stats(self):
+        with self.lock:
+            return {**self.counts, "script_length": len(self.responses)}
+
+
+def starts_conversation(body):
+    """True for the first request of a conversation: its only message is the user's prompt."""
+    if not isinstance(body, dict):
+        return False
+    messages = body.get("messages")
+    return (isinstance(messages, list) and len(messages) == 1
+            and isinstance(messages[0], dict) and messages[0].get("role") == "user")
+
 
 class Handler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
@@ -193,6 +238,14 @@ class Handler(BaseHTTPRequestHandler):
     @property
     def state(self):
         return self.server.faux_state
+
+    def setup(self):
+        # Repeat mode is for timing: send each SSE event at once (TCP_NODELAY), instead of letting
+        # Nagle's algorithm hold it back until the client's delayed ACK of the previous one, which
+        # costs a client that keeps its connection alive about 40 ms per response.
+        if self.server.faux_state.repeat:
+            self.disable_nagle_algorithm = True
+        super().setup()
 
     def log_message(self, fmt, *args):
         if self.state.verbose:
@@ -262,15 +315,37 @@ class Handler(BaseHTTPRequestHandler):
     # ---- verbs ----
 
     def do_GET(self):
-        if urlsplit(self.path).path == "/health":
+        path = urlsplit(self.path).path
+        if path == "/health":
             self.send_json(200, {"status": "ok"})
+        elif path == "/stats" and self.state.repeat:
+            self.send_json(200, self.state.stats())
         else:
             self.send_json(404, error_body("not_found_error", f"faux server: no route GET {self.path}", 0))
 
     def do_POST(self):
         body = self.read_body()
+        if self.state.repeat:
+            self.post_repeat(body)
+            return
         seq, response = self.state.record(lambda s: self.log_entry(s, body))
+        self.respond(seq, urlsplit(self.path).path, response, lambda: json.loads(body).get("model", ""))
+
+    def post_repeat(self, body):
+        """Repeat mode: the body is parsed once, to spot a new conversation and to read the model."""
         path = urlsplit(self.path).path
+        parsed = None
+        if path == "/v1/messages":
+            try:
+                parsed = json.loads(body)
+            except ValueError:
+                parsed = None
+        seq, response = self.state.record_repeat(
+            path == "/v1/messages", starts_conversation(parsed), lambda s: self.log_entry(s, body))
+        self.respond(seq, path, response, lambda: parsed.get("model", ""))
+
+    def respond(self, seq, path, response, model_of):
+        """Send the scripted response, or a 404 or 500 when there is none."""
         if path != "/v1/messages":
             self.send_json(404, error_body("not_found_error", f"faux server: no route POST {path}", seq))
             return
@@ -280,7 +355,7 @@ class Handler(BaseHTTPRequestHandler):
             return
         model = ""
         try:
-            model = json.loads(body).get("model", "")
+            model = model_of()
         except (ValueError, AttributeError):
             pass
         kind = response.get("type", "message")
@@ -303,6 +378,9 @@ def parse_args(argv):
     parser.add_argument("--log", help="JSONL file that receives one record per request")
     parser.add_argument("--chunk-delay-ms", type=float, default=0.0, help="sleep between SSE events")
     parser.add_argument("--verbose", action="store_true", help="print one line per request to stderr")
+    parser.add_argument("--repeat", action="store_true",
+                        help="restart the script whenever a new conversation starts, and serve "
+                             "request counters at GET /stats (for benchmarks)")
     return parser.parse_args(argv)
 
 
@@ -315,7 +393,7 @@ def main(argv=None):
         return 2
     ThreadingHTTPServer.daemon_threads = True
     server = ThreadingHTTPServer((args.host, args.port), Handler)
-    server.faux_state = FauxState(responses, args.log, args.chunk_delay_ms, args.verbose)
+    server.faux_state = FauxState(responses, args.log, args.chunk_delay_ms, args.verbose, args.repeat)
     host, port = server.server_address[:2]
     sys.stderr.write(f"listening on {host}:{port}\n")
     sys.stderr.flush()

@@ -83,17 +83,20 @@ Milestone A is reached when stage 4's checks pass with the Rattle-built binary.
 
 ## Milestone B: benchmark against Pi
 
-### Stage 5 — benchmark · `todo`
+### Stage 5 — benchmark · `in progress` (waiting on the Rattle toolchain)
 
-- **Build:** a benchmark workflow on an x86-64 runner. Both harnesses talk to the same fake model server,
-  so the numbers measure the harness and not the model.
-- **Measures:** start-up time, time to first request, wall time for a one-turn answer, wall time for a
-  20-turn tool loop, peak memory, and install size. A `rustc` build of Ri is included as a third column.
+- **Build:** a benchmark workflow on an x86-64 runner (`bench/`, `.github/workflows/bench.yml`). Both
+  harnesses talk to the same fake model server, so the numbers measure the harness and not the model.
+- **Measures:** start-up time, wall time for a one-request answer, a one-tool run and a 20-turn tool
+  loop, peak memory, CPU time and install size. The `rustc` build of Ri is one column; the Rattle
+  build will be another.
 - **Check:**
-  1. Both harnesses finish every scenario with the same number of requests and equivalent tool
-     transcripts.
-  2. Each number comes from at least 20 runs and is reported with its spread.
-  3. One workflow dispatch regenerates the table and the raw data in `bench/results/`.
+  1. ✅ Both harnesses finish every workload with the same number of requests and pass the same
+     validation, before and after timing.
+  2. ✅ Each number comes from 30 runs and is reported with its spread.
+  3. ✅ One workflow dispatch regenerates the report and the raw data.
+  4. ✅ Reference build measured twice (`bench/results/`): the ratios agree between runs.
+  5. ⏳ The Rattle-built binary is measured as well.
 
 ## Later stages
 

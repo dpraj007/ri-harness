@@ -1,0 +1,113 @@
+{
+  "name": "edit-flow",
+  "description": "write a file, read it, edit it with the edits[] array form (two disjoint replacements), cat it with bash, then answer. One tool call per turn.",
+  "prompt": "Create notes.txt with a greeting, then change it to a farewell and show me the result.",
+  "files": {},
+  "responses": [
+    {
+      "type": "message",
+      "content": [
+        {
+          "type": "tool_use",
+          "id": "toolu_faux_01",
+          "name": "write",
+          "input": {
+            "path": "notes.txt",
+            "content": "hello world\nsecond line\n"
+          }
+        }
+      ],
+      "stop_reason": "tool_use",
+      "usage": {
+        "input_tokens": 1200,
+        "output_tokens": 40
+      }
+    },
+    {
+      "type": "message",
+      "content": [
+        {
+          "type": "tool_use",
+          "id": "toolu_faux_02",
+          "name": "read",
+          "input": {
+            "path": "notes.txt"
+          }
+        }
+      ],
+      "stop_reason": "tool_use",
+      "usage": {
+        "input_tokens": 1250,
+        "output_tokens": 20
+      }
+    },
+    {
+      "type": "message",
+      "content": [
+        {
+          "type": "tool_use",
+          "id": "toolu_faux_03",
+          "name": "edit",
+          "input": {
+            "path": "notes.txt",
+            "edits": [
+              {
+                "oldText": "hello world",
+                "newText": "goodbye world"
+              },
+              {
+                "oldText": "second line",
+                "newText": "last line"
+              }
+            ]
+          }
+        }
+      ],
+      "stop_reason": "tool_use",
+      "usage": {
+        "input_tokens": 1300,
+        "output_tokens": 60
+      }
+    },
+    {
+      "type": "message",
+      "content": [
+        {
+          "type": "tool_use",
+          "id": "toolu_faux_04",
+          "name": "bash",
+          "input": {
+            "command": "cat notes.txt"
+          }
+        }
+      ],
+      "stop_reason": "tool_use",
+      "usage": {
+        "input_tokens": 1350,
+        "output_tokens": 20
+      }
+    },
+    {
+      "type": "message",
+      "content": [
+        {
+          "type": "text",
+          "text": "notes.txt now reads:\n\ngoodbye world\nlast line"
+        }
+      ],
+      "stop_reason": "end_turn",
+      "usage": {
+        "input_tokens": 1400,
+        "output_tokens": 15
+      }
+    }
+  ],
+  "expect": {
+    "requests": 5,
+    "exit_code": 0,
+    "stdout": "notes.txt now reads:\n\ngoodbye world\nlast line\n",
+    "files": {
+      "notes.txt": "goodbye world\nlast line\n"
+    }
+  }
+}

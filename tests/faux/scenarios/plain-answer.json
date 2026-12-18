@@ -1,0 +1,19 @@
+{
+  "name": "plain-answer",
+  "description": "One text turn with no tool calls. The smallest possible round trip.",
+  "prompt": "Say hello.",
+  "files": {},
+  "responses": [
+    {
+      "type": "message",
+      "content": [{"type": "text", "text": "Hello from the faux model."}],
+      "stop_reason": "end_turn",
+      "usage": {"input_tokens": 1200, "output_tokens": 8}
+    }
+  ],
+  "expect": {
+    "requests": 1,
+    "exit_code": 0,
+    "stdout": "Hello from the faux model.\n"
+  }
+}

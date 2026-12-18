@@ -1,0 +1,49 @@
+{
+  "name": "one-tool",
+  "description": "One bash call (echo), then a text answer. Shows tool_use/tool_result encoding and a text block next to a tool call.",
+  "prompt": "Run echo hello-from-tool and tell me what it printed.",
+  "files": {},
+  "responses": [
+    {
+      "type": "message",
+      "content": [
+        {
+          "type": "text",
+          "text": "I'll run it."
+        },
+        {
+          "type": "tool_use",
+          "id": "toolu_faux_01",
+          "name": "bash",
+          "input": {
+            "command": "echo hello-from-tool"
+          }
+        }
+      ],
+      "stop_reason": "tool_use",
+      "usage": {
+        "input_tokens": 1200,
+        "output_tokens": 30
+      }
+    },
+    {
+      "type": "message",
+      "content": [
+        {
+          "type": "text",
+          "text": "It printed hello-from-tool."
+        }
+      ],
+      "stop_reason": "end_turn",
+      "usage": {
+        "input_tokens": 1260,
+        "output_tokens": 10
+      }
+    }
+  ],
+  "expect": {
+    "requests": 2,
+    "exit_code": 0,
+    "stdout": "It printed hello-from-tool.\n"
+  }
+}

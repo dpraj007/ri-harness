@@ -1,0 +1,15 @@
+[package]
+name = "ri_selftest"
+description = "Runs the checks of every Ri crate. Under Rattle this stands in for a test harness."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+ri_json = { path = "../ri_json" }
+ri_text = { path = "../ri_text" }
+ri_edit = { path = "../ri_edit" }
+ri_wire = { path = "../ri_wire" }
+ri_os = { path = "../ri_os" }

@@ -1,0 +1,426 @@
+{
+  "name": "loop-20",
+  "description": "Benchmark scenario: twenty turns, each with one cheap tool call (mix of bash, read, write and edit on small files), then a final answer. 21 requests in total.",
+  "prompt": "Run the twenty-step file exercise.",
+  "files": {
+    "seed.txt": "seed\n"
+  },
+  "responses": [
+    {
+      "type": "message",
+      "content": [
+        {
+          "type": "tool_use",
+          "id": "toolu_faux_01",
+          "name": "bash",
+          "input": {
+            "command": "echo step-01"
+          }
+        }
+      ],
+      "stop_reason": "tool_use",
+      "usage": {
+        "input_tokens": 1260,
+        "output_tokens": 25
+      }
+    },
+    {
+      "type": "message",
+      "content": [
+        {
+          "type": "tool_use",
+          "id": "toolu_faux_02",
+          "name": "write",
+          "input": {
+            "path": "log.txt",
+            "content": "step 2\n"
+          }
+        }
+      ],
+      "stop_reason": "tool_use",
+      "usage": {
+        "input_tokens": 1320,
+        "output_tokens": 25
+      }
+    },
+    {
+      "type": "message",
+      "content": [
+        {
+          "type": "tool_use",
+          "id": "toolu_faux_03",
+          "name": "read",
+          "input": {
+            "path": "log.txt"
+          }
+        }
+      ],
+      "stop_reason": "tool_use",
+      "usage": {
+        "input_tokens": 1380,
+        "output_tokens": 25
+      }
+    },
+    {
+      "type": "message",
+      "content": [
+        {
+          "type": "tool_use",
+          "id": "toolu_faux_04",
+          "name": "edit",
+          "input": {
+            "path": "log.txt",
+            "edits": [
+              {
+                "oldText": "step 2",
+                "newText": "step 4"
+              }
+            ]
+          }
+        }
+      ],
+      "stop_reason": "tool_use",
+      "usage": {
+        "input_tokens": 1440,
+        "output_tokens": 25
+      }
+    },
+    {
+      "type": "message",
+      "content": [
+        {
+          "type": "tool_use",
+          "id": "toolu_faux_05",
+          "name": "bash",
+          "input": {
+            "command": "cat log.txt"
+          }
+        }
+      ],
+      "stop_reason": "tool_use",
+      "usage": {
+        "input_tokens": 1500,
+        "output_tokens": 25
+      }
+    },
+    {
+      "type": "message",
+      "content": [
+        {
+          "type": "tool_use",
+          "id": "toolu_faux_06",
+          "name": "write",
+          "input": {
+            "path": "a.txt",
+            "content": "a\n"
+          }
+        }
+      ],
+      "stop_reason": "tool_use",
+      "usage": {
+        "input_tokens": 1560,
+        "output_tokens": 25
+      }
+    },
+    {
+      "type": "message",
+      "content": [
+        {
+          "type": "tool_use",
+          "id": "toolu_faux_07",
+          "name": "bash",
+          "input": {
+            "command": "ls"
+          }
+        }
+      ],
+      "stop_reason": "tool_use",
+      "usage": {
+        "input_tokens": 1620,
+        "output_tokens": 25
+      }
+    },
+    {
+      "type": "message",
+      "content": [
+        {
+          "type": "tool_use",
+          "id": "toolu_faux_08",
+          "name": "read",
+          "input": {
+            "path": "a.txt"
+          }
+        }
+      ],
+      "stop_reason": "tool_use",
+      "usage": {
+        "input_tokens": 1680,
+        "output_tokens": 25
+      }
+    },
+    {
+      "type": "message",
+      "content": [
+        {
+          "type": "tool_use",
+          "id": "toolu_faux_09",
+          "name": "edit",
+          "input": {
+            "path": "a.txt",
+            "edits": [
+              {
+                "oldText": "a",
+                "newText": "A"
+              }
+            ]
+          }
+        }
+      ],
+      "stop_reason": "tool_use",
+      "usage": {
+        "input_tokens": 1740,
+        "output_tokens": 25
+      }
+    },
+    {
+      "type": "message",
+      "content": [
+        {
+          "type": "tool_use",
+          "id": "toolu_faux_10",
+          "name": "bash",
+          "input": {
+            "command": "wc -c a.txt log.txt"
+          }
+        }
+      ],
+      "stop_reason": "tool_use",
+      "usage": {
+        "input_tokens": 1800,
+        "output_tokens": 25
+      }
+    },
+    {
+      "type": "message",
+      "content": [
+        {
+          "type": "tool_use",
+          "id": "toolu_faux_11",
+          "name": "write",
+          "input": {
+            "path": "b.txt",
+            "content": "one\ntwo\nthree\n"
+          }
+        }
+      ],
+      "stop_reason": "tool_use",
+      "usage": {
+        "input_tokens": 1860,
+        "output_tokens": 25
+      }
+    },
+    {
+      "type": "message",
+      "content": [
+        {
+          "type": "tool_use",
+          "id": "toolu_faux_12",
+          "name": "read",
+          "input": {
+            "path": "b.txt",
+            "offset": 2,
+            "limit": 1
+          }
+        }
+      ],
+      "stop_reason": "tool_use",
+      "usage": {
+        "input_tokens": 1920,
+        "output_tokens": 25
+      }
+    },
+    {
+      "type": "message",
+      "content": [
+        {
+          "type": "tool_use",
+          "id": "toolu_faux_13",
+          "name": "edit",
+          "input": {
+            "path": "b.txt",
+            "edits": [
+              {
+                "oldText": "two",
+                "newText": "TWO"
+              }
+            ]
+          }
+        }
+      ],
+      "stop_reason": "tool_use",
+      "usage": {
+        "input_tokens": 1980,
+        "output_tokens": 25
+      }
+    },
+    {
+      "type": "message",
+      "content": [
+        {
+          "type": "tool_use",
+          "id": "toolu_faux_14",
+          "name": "bash",
+          "input": {
+            "command": "head -n 2 b.txt"
+          }
+        }
+      ],
+      "stop_reason": "tool_use",
+      "usage": {
+        "input_tokens": 2040,
+        "output_tokens": 25
+      }
+    },
+    {
+      "type": "message",
+      "content": [
+        {
+          "type": "tool_use",
+          "id": "toolu_faux_15",
+          "name": "write",
+          "input": {
+            "path": "c.txt",
+            "content": "x=1\n"
+          }
+        }
+      ],
+      "stop_reason": "tool_use",
+      "usage": {
+        "input_tokens": 2100,
+        "output_tokens": 25
+      }
+    },
+    {
+      "type": "message",
+      "content": [
+        {
+          "type": "tool_use",
+          "id": "toolu_faux_16",
+          "name": "edit",
+          "input": {
+            "path": "c.txt",
+            "edits": [
+              {
+                "oldText": "x=1",
+                "newText": "x=2"
+              }
+            ]
+          }
+        }
+      ],
+      "stop_reason": "tool_use",
+      "usage": {
+        "input_tokens": 2160,
+        "output_tokens": 25
+      }
+    },
+    {
+      "type": "message",
+      "content": [
+        {
+          "type": "tool_use",
+          "id": "toolu_faux_17",
+          "name": "read",
+          "input": {
+            "path": "c.txt"
+          }
+        }
+      ],
+      "stop_reason": "tool_use",
+      "usage": {
+        "input_tokens": 2220,
+        "output_tokens": 25
+      }
+    },
+    {
+      "type": "message",
+      "content": [
+        {
+          "type": "tool_use",
+          "id": "toolu_faux_18",
+          "name": "bash",
+          "input": {
+            "command": "printf '%s\\n' *.txt | sort"
+          }
+        }
+      ],
+      "stop_reason": "tool_use",
+      "usage": {
+        "input_tokens": 2280,
+        "output_tokens": 25
+      }
+    },
+    {
+      "type": "message",
+      "content": [
+        {
+          "type": "tool_use",
+          "id": "toolu_faux_19",
+          "name": "bash",
+          "input": {
+            "command": "cat a.txt b.txt c.txt"
+          }
+        }
+      ],
+      "stop_reason": "tool_use",
+      "usage": {
+        "input_tokens": 2340,
+        "output_tokens": 25
+      }
+    },
+    {
+      "type": "message",
+      "content": [
+        {
+          "type": "tool_use",
+          "id": "toolu_faux_20",
+          "name": "read",
+          "input": {
+            "path": "log.txt"
+          }
+        }
+      ],
+      "stop_reason": "tool_use",
+      "usage": {
+        "input_tokens": 2400,
+        "output_tokens": 25
+      }
+    },
+    {
+      "type": "message",
+      "content": [
+        {
+          "type": "text",
+          "text": "Done: 20 steps completed."
+        }
+      ],
+      "stop_reason": "end_turn",
+      "usage": {
+        "input_tokens": 2500,
+        "output_tokens": 8
+      }
+    }
+  ],
+  "expect": {
+    "requests": 21,
+    "exit_code": 0,
+    "stdout": "Done: 20 steps completed.\n",
+    "files": {
+      "seed.txt": "seed\n",
+      "log.txt": "step 4\n",
+      "a.txt": "A\n",
+      "b.txt": "one\nTWO\nthree\n",
+      "c.txt": "x=2\n"
+    }
+  }
+}

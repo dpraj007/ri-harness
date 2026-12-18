@@ -1,0 +1,58 @@
+{
+  "name": "multi-tool",
+  "description": "One assistant turn with two tool calls (read of a prepared file and a bash call), then a text answer. Shows how parallel results are merged into one user message, in issue order.",
+  "prompt": "How many lines does data.txt have, and what are they?",
+  "files": {
+    "data.txt": "alpha\nbeta\ngamma\n"
+  },
+  "responses": [
+    {
+      "type": "message",
+      "content": [
+        {
+          "type": "tool_use",
+          "id": "toolu_faux_01",
+          "name": "read",
+          "input": {
+            "path": "data.txt"
+          }
+        },
+        {
+          "type": "tool_use",
+          "id": "toolu_faux_02",
+          "name": "bash",
+          "input": {
+            "command": "wc -l data.txt"
+          }
+        }
+      ],
+      "stop_reason": "tool_use",
+      "usage": {
+        "input_tokens": 1200,
+        "output_tokens": 50
+      }
+    },
+    {
+      "type": "message",
+      "content": [
+        {
+          "type": "text",
+          "text": "data.txt has 3 lines: alpha, beta and gamma."
+        }
+      ],
+      "stop_reason": "end_turn",
+      "usage": {
+        "input_tokens": 1300,
+        "output_tokens": 15
+      }
+    }
+  ],
+  "expect": {
+    "requests": 2,
+    "exit_code": 0,
+    "stdout": "data.txt has 3 lines: alpha, beta and gamma.\n",
+    "files": {
+      "data.txt": "alpha\nbeta\ngamma\n"
+    }
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "name": "provider-error",
+  "description": "The first request gets a non-retryable HTTP 400 invalid_request_error. Pi must not retry; captures its stderr text and exit code.",
+  "prompt": "Say hello.",
+  "files": {},
+  "responses": [
+    {
+      "type": "http_error",
+      "status": 400,
+      "error": {
+        "type": "invalid_request_error",
+        "message": "faux: scripted bad request"
+      }
+    }
+  ],
+  "expect": {
+    "requests": 1,
+    "exit_code": 1,
+    "stdout": "",
+    "stderr_contains": "faux: scripted bad request"
+  }
+}

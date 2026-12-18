@@ -1,0 +1,53 @@
+{
+  "name": "length-stop",
+  "description": "A turn that contains a write call but stops with max_tokens, so Pi must not run it and instead returns the 'was not executed' error result; then a normal final turn. The file must not exist afterwards.",
+  "prompt": "Write a long report to report.txt.",
+  "files": {},
+  "responses": [
+    {
+      "type": "message",
+      "content": [
+        {
+          "type": "text",
+          "text": "Writing the report now."
+        },
+        {
+          "type": "tool_use",
+          "id": "toolu_faux_01",
+          "name": "write",
+          "input": {
+            "path": "report.txt",
+            "content": "Report, part one"
+          }
+        }
+      ],
+      "stop_reason": "max_tokens",
+      "usage": {
+        "input_tokens": 1200,
+        "output_tokens": 32000
+      }
+    },
+    {
+      "type": "message",
+      "content": [
+        {
+          "type": "text",
+          "text": "The report was cut off by the output limit, so nothing was written."
+        }
+      ],
+      "stop_reason": "end_turn",
+      "usage": {
+        "input_tokens": 1300,
+        "output_tokens": 20
+      }
+    }
+  ],
+  "expect": {
+    "requests": 2,
+    "exit_code": 0,
+    "stdout": "The report was cut off by the output limit, so nothing was written.\n",
+    "files_absent": [
+      "report.txt"
+    ]
+  }
+}

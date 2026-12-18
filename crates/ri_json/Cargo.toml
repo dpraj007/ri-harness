@@ -1,0 +1,15 @@
+[package]
+name = "ri_json"
+description = "JSON value, strict parser and serialiser. Pure logic: no OS access, no foreign code."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[features]
+# Set only when Rattle compiles the crate (--feature ri_json/rattle). Never set it in Cargo.
+rattle = []
+
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(feature, values("rattle"))'] }

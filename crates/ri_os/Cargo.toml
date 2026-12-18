@@ -1,0 +1,15 @@
+[package]
+name = "ri_os"
+description = "Operating-system access for Ri. The only crate that contains unsafe code or calls C."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[features]
+# Set only when Rattle compiles the crate (--feature ri_os/rattle). Never set it in Cargo.
+rattle = []
+
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(feature, values("rattle"))'] }

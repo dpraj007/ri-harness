@@ -1,0 +1,72 @@
+{
+  "name": "tool-error",
+  "description": "One turn with three failing calls: read of a missing file, an edit whose oldText does not match, and a bash command that exits non-zero. Captures Pi's error result strings and is_error flags. The prepared file must be left unchanged.",
+  "prompt": "Read missing.txt, switch config.txt from slow to safe mode, and run the check script.",
+  "files": {
+    "config.txt": "mode=fast\n"
+  },
+  "responses": [
+    {
+      "type": "message",
+      "content": [
+        {
+          "type": "tool_use",
+          "id": "toolu_faux_01",
+          "name": "read",
+          "input": {
+            "path": "missing.txt"
+          }
+        },
+        {
+          "type": "tool_use",
+          "id": "toolu_faux_02",
+          "name": "edit",
+          "input": {
+            "path": "config.txt",
+            "edits": [
+              {
+                "oldText": "mode=slow",
+                "newText": "mode=safe"
+              }
+            ]
+          }
+        },
+        {
+          "type": "tool_use",
+          "id": "toolu_faux_03",
+          "name": "bash",
+          "input": {
+            "command": "echo checking; exit 3"
+          }
+        }
+      ],
+      "stop_reason": "tool_use",
+      "usage": {
+        "input_tokens": 1200,
+        "output_tokens": 80
+      }
+    },
+    {
+      "type": "message",
+      "content": [
+        {
+          "type": "text",
+          "text": "All three steps failed: missing.txt does not exist, config.txt has no mode=slow, and the check exited with code 3."
+        }
+      ],
+      "stop_reason": "end_turn",
+      "usage": {
+        "input_tokens": 1400,
+        "output_tokens": 30
+      }
+    }
+  ],
+  "expect": {
+    "requests": 2,
+    "exit_code": 0,
+    "stdout": "All three steps failed: missing.txt does not exist, config.txt has no mode=slow, and the check exited with code 3.\n",
+    "files": {
+      "config.txt": "mode=fast\n"
+    }
+  }
+}

@@ -1,1 +1,3 @@
-results/
+# Local runs. Dated folders with published results are committed.
+results/latest/
+results/final-*/
